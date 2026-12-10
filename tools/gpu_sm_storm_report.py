@@ -347,6 +347,8 @@ def main() -> int:
         "--duration", str(args.duration),
         "--vram-mb", str(args.vram_mb),
         "--vram-passes", str(args.vram_passes),
+        "--no-pause",
+        "--no-log",
         "--json",
     ]
 
@@ -408,7 +410,7 @@ def main() -> int:
 
     report: Dict[str, Any] = {
         "tool": "gpu-sm-storm",
-        "version": "0.1.2",
+        "version": "0.1.3",
         "started_at": started_iso,
         "finished_at": finished_iso,
         "command": cmd,

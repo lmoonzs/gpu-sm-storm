@@ -82,7 +82,7 @@ inline int run_vram_scan(int device_id, size_t requested_mb, int passes, VramSca
     }
     alloc_bytes &= ~15ULL;  // 16-byte uint4 alignment
     if (alloc_bytes < (16ULL << 20)) {
-        std::fprintf(stderr, "Insufficient free VRAM for scan (free=%zu B)\n", free_bytes);
+        log_err("Insufficient free VRAM for scan (free=%zu B)\n", free_bytes);
         return -2;
     }
 

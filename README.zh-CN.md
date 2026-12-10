@@ -66,6 +66,8 @@ cd gpu-sm-storm-v*-linux-x86_64-cuda12.8
 ```
 
 **Windows（`x86_64`，单文件独立 `.exe`，免装 CUDA Toolkit 与 VC++ 运行库）**：
+- 解压后可直接**双击运行 `gpu-sm-storm.exe`**：程序会在运行目录自动生成 `gpu-sm-storm_YYYYMMDD_HHMMSS.log` 日志，并在运行完毕或报错后停在“按任意键退出”，不会闪退关闭。
+- 也可以在 PowerShell / CMD 中带参数运行：
 ```powershell
 Expand-Archive gpu-sm-storm-v*-windows-x86_64-cuda12.8.zip -DestinationPath .
 cd gpu-sm-storm-v*-windows-x86_64-cuda12.8

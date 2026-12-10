@@ -66,6 +66,8 @@ cd gpu-sm-storm-v*-linux-x86_64-cuda12.8
 ```
 
 **Windows (`x86_64`, standalone `.exe` — no CUDA Toolkit or VC++ Redist needed)**:
+- You can simply **double-click `gpu-sm-storm.exe`** after extracting: it automatically saves `gpu-sm-storm_YYYYMMDD_HHMMSS.log` in the run directory and pauses at `"Press any key to exit..."` when finished (or on error).
+- Or run from PowerShell/CMD:
 ```powershell
 Expand-Archive gpu-sm-storm-v*-windows-x86_64-cuda12.8.zip -DestinationPath .
 cd gpu-sm-storm-v*-windows-x86_64-cuda12.8

@@ -1,17 +1,49 @@
 #pragma once
 
 #include <cuda_runtime.h>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 
 namespace sm_storm {
 
+inline FILE*& global_log_file() {
+    static FILE* fp = nullptr;
+    return fp;
+}
+
+inline void log_vprintf(FILE* stream, const char* fmt, va_list ap) {
+    va_list ap_copy;
+    va_copy(ap_copy, ap);
+    std::vfprintf(stream, fmt, ap);
+    std::fflush(stream);
+    if (FILE* lf = global_log_file(); lf != nullptr) {
+        std::vfprintf(lf, fmt, ap_copy);
+        std::fflush(lf);
+    }
+    va_end(ap_copy);
+}
+
+inline void log_out(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    log_vprintf(stdout, fmt, ap);
+    va_end(ap);
+}
+
+inline void log_err(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    log_vprintf(stderr, fmt, ap);
+    va_end(ap);
+}
+
 #define SM_STORM_CUDA_CHECK(call)                                                                  \
     do {                                                                                           \
         cudaError_t err__ = (call);                                                                \
         if (err__ != cudaSuccess) {                                                                \
-            std::fprintf(stderr, "CUDA_ERROR %s:%d %s -> %d (%s)\n", __FILE__, __LINE__, #call,    \
-                         static_cast<int>(err__), cudaGetErrorString(err__));                      \
+            ::sm_storm::log_err("CUDA_ERROR %s:%d %s -> %d (%s)\n", __FILE__, __LINE__, #call,     \
+                                static_cast<int>(err__), cudaGetErrorString(err__));               \
             return static_cast<int>(err__);                                                        \
         }                                                                                          \
     } while (0)
