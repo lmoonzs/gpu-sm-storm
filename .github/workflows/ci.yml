@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python-and-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python scripts
+        run: python3 -m py_compile tools/gpu_sm_storm_report.py tools/test_report_parser.py
+      - name: Run report parser unit tests
+        run: python3 -m unittest discover -s tools -p "test_*.py" -v

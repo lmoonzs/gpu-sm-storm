@@ -1,0 +1,24 @@
+# Build outputs
+build/
+out/
+*.o
+*.a
+*.so
+*.out
+*.exe
+gpu-sm-storm
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Generated local reports
+*.rma-report.json
+*.rma-report.txt
