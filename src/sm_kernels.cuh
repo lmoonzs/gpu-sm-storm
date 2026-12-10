@@ -36,6 +36,47 @@ __device__ __forceinline__ uint32_t step_planes57(uint32_t g[31], uint32_t h[26]
     return lop3_u32<0x96>(g[3], g[17], h[9]) ^ lop3_u32<0x6a>(g[24], h[18], h[23]);
 }
 
+__device__ __forceinline__ uint32_t execute_dfs_pass(const uint32_t base_g[31],
+                                                     const uint32_t base_h[26],
+                                                     const uint32_t* s_tree,
+                                                     uint32_t tid,
+                                                     uint32_t dfs_steps) {
+    uint32_t g[31];
+    uint32_t h[26];
+#pragma unroll
+    for (int i = 0; i < 31; ++i) {
+        g[i] = base_g[i];
+    }
+#pragma unroll
+    for (int i = 0; i < 26; ++i) {
+        h[i] = base_h[i];
+    }
+    uint32_t acc = 0u;
+    for (uint32_t leaf = 0u; leaf < dfs_steps; ++leaf) {
+        const uint32_t km = (leaf & 1u) ? ~0u : 0u;
+        uint32_t mask = ~0u;
+#pragma unroll
+        for (int st = 0; st < 8; ++st) {
+            const uint32_t out_bit =
+                step_planes57(g, h, km ^ (static_cast<uint32_t>(st) * 0x55aa55aau));
+            mask &= ~(out_bit ^ s_tree[(st * 131 + static_cast<int>(tid)) % 2688]);
+            if ((st == 4) && (mask == 0u)) {
+                break;
+            }
+        }
+        acc = lop3_u32<0x96>(acc, g[leaf % 31u], h[leaf % 26u]) ^ mask;
+#pragma unroll
+        for (int i = 0; i < 31; ++i) {
+            g[i] = base_g[i] ^ ((leaf & (1u << (i & 7))) ? 0xffffffffu : 0u);
+        }
+#pragma unroll
+        for (int i = 0; i < 26; ++i) {
+            h[i] = base_h[i] ^ ((leaf & (1u << ((i + 3) & 7))) ? 0xaaaaaaaau : 0u);
+        }
+    }
+    return acc;
+}
+
 __global__ __launch_bounds__(128, 3)
 void k_high_reg_dfs(const uint32_t* __restrict__ in_data,
                     uint32_t in_words,
@@ -56,60 +97,20 @@ void k_high_reg_dfs(const uint32_t* __restrict__ in_data,
 
     uint32_t base_g[31];
     uint32_t base_h[26];
-    uint32_t g[31];
-    uint32_t h[26];
 
 #pragma unroll
     for (int i = 0; i < 31; ++i) {
-        const uint32_t v = s_tree[(tid * 17u + static_cast<uint32_t>(i) * 31u) % 2688u] ^
-                           seed ^ (static_cast<uint32_t>(i) * 0x9e3779b9u);
-        base_g[i] = v;
-        g[i] = v;
+        base_g[i] = s_tree[(tid * 17u + static_cast<uint32_t>(i) * 31u) % 2688u] ^
+                    seed ^ (static_cast<uint32_t>(i) * 0x9e3779b9u);
     }
 #pragma unroll
     for (int i = 0; i < 26; ++i) {
-        const uint32_t v = s_tree[(tid * 23u + static_cast<uint32_t>(i) * 41u + 512u) % 2688u] ^
-                           (seed * 0x85ebca6bu) ^ (static_cast<uint32_t>(i) * 0x27d4eb2du);
-        base_h[i] = v;
-        h[i] = v;
+        base_h[i] = s_tree[(tid * 23u + static_cast<uint32_t>(i) * 41u + 512u) % 2688u] ^
+                    (seed * 0x85ebca6bu) ^ (static_cast<uint32_t>(i) * 0x27d4eb2du);
     }
 
-    auto execute_dfs = [&]() -> uint32_t {
-#pragma unroll
-        for (int i = 0; i < 31; ++i) {
-            g[i] = base_g[i];
-        }
-#pragma unroll
-        for (int i = 0; i < 26; ++i) {
-            h[i] = base_h[i];
-        }
-        uint32_t acc = 0u;
-        for (uint32_t leaf = 0u; leaf < dfs_steps; ++leaf) {
-            const uint32_t km = (leaf & 1u) ? ~0u : 0u;
-            uint32_t mask = ~0u;
-#pragma unroll
-            for (int st = 0; st < 8; ++st) {
-                const uint32_t out_bit = step_planes57(g, h, km ^ (static_cast<uint32_t>(st) * 0x55aa55aau));
-                mask &= ~(out_bit ^ s_tree[(st * 131 + static_cast<int>(tid)) % 2688]);
-                if ((st == 4) && (mask == 0u)) {
-                    break;
-                }
-            }
-            acc = lop3_u32<0x96>(acc, g[leaf % 31u], h[leaf % 26u]) ^ mask;
-#pragma unroll
-            for (int i = 0; i < 31; ++i) {
-                g[i] = base_g[i] ^ ((leaf & (1u << (i & 7))) ? 0xffffffffu : 0u);
-            }
-#pragma unroll
-            for (int i = 0; i < 26; ++i) {
-                h[i] = base_h[i] ^ ((leaf & (1u << ((i + 3) & 7))) ? 0xaaaaaaaau : 0u);
-            }
-        }
-        return acc;
-    };
-
-    const uint32_t acc1 = execute_dfs();
-    const uint32_t acc2 = execute_dfs();
+    const uint32_t acc1 = execute_dfs_pass(base_g, base_h, s_tree, tid, dfs_steps);
+    const uint32_t acc2 = execute_dfs_pass(base_g, base_h, s_tree, tid, dfs_steps);
     if (acc1 != acc2) {
         record_sdc(rep, smid, bid, tid, acc1, acc2);
     }

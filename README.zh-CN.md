@@ -53,18 +53,28 @@
 
 ## 快速开始
 
-### 方式一：直接下载预编译 Linux 二进制（免装 CUDA Toolkit）
+### 方式一：直接下载预编译二进制（Linux & Windows，免装 CUDA Toolkit）
 
-从 [GitHub Releases](../../releases) 下载最新的 `linux-x86_64` 6 架构 Fatbin（内置 `sm_75..sm_120`，已静态链接 CUDA 12.8 Runtime，只需显卡驱动即可运行）：
+从 [GitHub Releases](../../releases) 下载最新的 6 架构 Fatbin（内置 `sm_75..sm_120`，已静态链接 CUDA 12.8 Runtime，只需显卡驱动即可运行）：
 
+**Linux（`x86_64`）**：
 ```bash
-sha256sum -c SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt --ignore-missing
 tar -xzf gpu-sm-storm-v*-linux-x86_64-cuda12.8.tar.gz
 cd gpu-sm-storm-v*-linux-x86_64-cuda12.8
 ./gpu-sm-storm --device 0 --mode all
 ```
 
-> 预编译包运行要求：Linux x86_64（glibc >= 2.35，如 Ubuntu 22.04/24.04、Debian 12+、Rocky 9+）及支持 CUDA 12.8+ 的 NVIDIA 驱动（R570+），无需安装 CUDA Toolkit。
+**Windows（`x86_64`，单文件独立 `.exe`，免装 CUDA Toolkit 与 VC++ 运行库）**：
+```powershell
+Expand-Archive gpu-sm-storm-v*-windows-x86_64-cuda12.8.zip -DestinationPath .
+cd gpu-sm-storm-v*-windows-x86_64-cuda12.8
+.\gpu-sm-storm.exe --device 0 --mode all
+# 可选：自动关联 Windows 系统日志 nvlddmkm 故障事件并生成报告
+python .\gpu_sm_storm_report.py --binary .\gpu-sm-storm.exe --mode all
+```
+
+> 预编译包运行要求：支持 CUDA 12.8+ 的 NVIDIA 驱动（R570+）；Linux 需 glibc >= 2.35（Ubuntu 22.04/24.04、Debian 12+、Rocky 9+）；Windows 10/11 64 位无需额外运行库。
 
 ### 方式二：从源码编译
 

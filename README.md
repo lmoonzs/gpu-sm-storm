@@ -53,18 +53,28 @@ Even underclocked by `-705 MHz` (`2400 MHz` cap, `450 W` power limit, `43 °C`, 
 
 ## Quick Start
 
-### Option A: Prebuilt Linux Binary (No CUDA Toolkit Required)
+### Option A: Prebuilt Binaries — Linux & Windows (No CUDA Toolkit Required)
 
-Download the latest `linux-x86_64` 6-architecture fatbin (`sm_75` through `sm_120`, statically linked against CUDA 12.8 Runtime) from [GitHub Releases](../../releases):
+Download the latest 6-architecture fatbin (`sm_75` through `sm_120`, statically linked against CUDA 12.8 Runtime) from [GitHub Releases](../../releases):
 
+**Linux (`x86_64`)**:
 ```bash
-sha256sum -c SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt --ignore-missing
 tar -xzf gpu-sm-storm-v*-linux-x86_64-cuda12.8.tar.gz
 cd gpu-sm-storm-v*-linux-x86_64-cuda12.8
 ./gpu-sm-storm --device 0 --mode all
 ```
 
-> Requirements for prebuilt binaries: Linux x86_64 (glibc >= 2.35, e.g., Ubuntu 22.04/24.04, Debian 12+, Rocky 9+) and an NVIDIA driver supporting CUDA 12.8+ (R570+). No CUDA Toolkit installation is needed.
+**Windows (`x86_64`, standalone `.exe` — no CUDA Toolkit or VC++ Redist needed)**:
+```powershell
+Expand-Archive gpu-sm-storm-v*-windows-x86_64-cuda12.8.zip -DestinationPath .
+cd gpu-sm-storm-v*-windows-x86_64-cuda12.8
+.\gpu-sm-storm.exe --device 0 --mode all
+# Optional: generate RMA report with automatic Windows nvlddmkm event correlation
+python .\gpu_sm_storm_report.py --binary .\gpu-sm-storm.exe --mode all
+```
+
+> Requirements for prebuilt binaries: NVIDIA driver supporting CUDA 12.8+ (R570+); Linux requires glibc >= 2.35 (Ubuntu 22.04/24.04, Debian 12+, Rocky 9+); Windows 10/11 x64 needs no extra runtime DLLs.
 
 ### Option B: Build from Source
 

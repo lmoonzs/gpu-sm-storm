@@ -71,6 +71,21 @@ class ReportParserTests(unittest.TestCase):
         self.assertIn("VERDICT: FAIL", rendered)
         self.assertIn("GPC 4, TPC 7, SM 1", rendered)
 
+    def test_parse_windows_nvlddmkm_events(self) -> None:
+        win_log = (
+            "WIN_EVENT | nvlddmkm | 153 | The description for Event ID 153 from source nvlddmkm cannot be found. Error occurred on GPUID: 100\n"
+            "WIN_EVENT | Display | 4101 | Display driver nvlddmkm stopped responding and has successfully recovered.\n"
+        )
+        events = parse_xid_lines(win_log)
+        self.assertEqual(len(events), 2)
+        self.assertEqual(events[0]["provider"], "nvlddmkm")
+        self.assertEqual(events[0]["event_id"], 153)
+        self.assertEqual(events[1]["provider"], "Display")
+        self.assertEqual(events[1]["event_id"], 4101)
+        verdict = evaluate_verdict(1, [], events)
+        self.assertEqual(verdict["verdict"], "FAIL")
+        self.assertEqual(verdict["xid_count"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

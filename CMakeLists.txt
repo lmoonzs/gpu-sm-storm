@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
+cmake_policy(SET CMP0091 NEW)
+
 option(GPU_SM_STORM_FATBIN "Build fatbin targeting multiple CUDA architectures" OFF)
 option(GPU_SM_STORM_STATIC_CUDART "Link CUDA Runtime statically so hosts only need the NVIDIA driver" ON)
 option(GPU_SM_STORM_PTXAS_VERBOSE "Print ptxas register, SMEM, and spill diagnostics" OFF)
@@ -9,12 +11,18 @@ if(DEFINED CMAKE_CUDA_ARCHITECTURES AND NOT "${CMAKE_CUDA_ARCHITECTURES}" STREQU
     set(_user_cuda_archs "${CMAKE_CUDA_ARCHITECTURES}")
 endif()
 
-project(gpu-sm-storm VERSION 0.1.0 LANGUAGES CXX CUDA)
+project(gpu-sm-storm VERSION 0.1.1 LANGUAGES CXX CUDA)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CUDA_STANDARD 17)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+
+if(MSVC AND GPU_SM_STORM_STATIC_CUDART)
+    # Statically link MSVC runtime (/MT) alongside cudart_static.lib so Windows users
+    # do not need Visual C++ Redistributable or CUDA Toolkit installed.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 
 if(_user_cuda_archs)
     set(_target_cuda_archs "${_user_cuda_archs}")

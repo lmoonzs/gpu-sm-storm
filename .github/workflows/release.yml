@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag name (e.g. v0.1.0)"
+        description: "Release tag name (e.g. v0.1.1)"
         required: true
-        default: "v0.1.0"
+        default: "v0.1.1"
 
 permissions:
   contents: write
@@ -58,8 +58,7 @@ jobs:
             echo "$ELFS" | grep -q "${arch}" || { echo "Missing ${arch}"; exit 1; }
           done
 
-      - name: Package release archive and SHA256SUMS
-        id: pkg
+      - name: Package Linux archive
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
@@ -72,26 +71,117 @@ jobs:
           cp LICENSE README.md README.zh-CN.md "dist/${STAGE}/"
           chmod 0755 "dist/${STAGE}/gpu-sm-storm" "dist/${STAGE}/gpu_sm_storm_report.py"
           tar -C dist -czf "dist/${STAGE}.tar.gz" "${STAGE}"
-          (cd dist && sha256sum "${STAGE}.tar.gz" > SHA256SUMS.txt)
-          cat dist/SHA256SUMS.txt
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "archive=dist/${STAGE}.tar.gz" >> "$GITHUB_OUTPUT"
+          ls -lh "dist/${STAGE}.tar.gz"
 
-      - name: Upload build artifacts
+      - name: Upload Linux release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: gpu-sm-storm-linux-x86_64
-          path: |
-            ${{ steps.pkg.outputs.archive }}
-            dist/SHA256SUMS.txt
+          name: release-linux-x86_64
+          path: dist/*.tar.gz
+
+  build-windows-x86_64:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run offline report parser unit tests
+        shell: pwsh
+        run: |
+          python -m py_compile tools/gpu_sm_storm_report.py tools/test_report_parser.py
+          python -m unittest discover -s tools -p "test_*.py" -v
+
+      - name: Install CUDA 12.8 compiler and static runtime (minimal network installer)
+        shell: pwsh
+        run: |
+          $url = "https://developer.download.nvidia.com/compute/cuda/12.8.0/network_installers/cuda_12.8.0_windows_network.exe"
+          $installer = "$env:TEMP\cuda_12.8.0_windows_network.exe"
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $proc = Start-Process -FilePath $installer -ArgumentList "-s nvcc_12.8 cudart_12.8 cuobjdump_12.8" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            throw "CUDA 12.8 silent install failed with exit code $($proc.ExitCode)"
+          }
+          $cudaPath = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.8"
+          "CUDA_PATH=$cudaPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$cudaPath\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Build 6-arch standalone Windows fatbin (static cudart + static /MT CRT)
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VSINSTALL=%%i"
+          call "%VSINSTALL%\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          nvcc --version
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DGPU_SM_STORM_FATBIN=ON -DGPU_SM_STORM_STATIC_CUDART=ON
+          if errorlevel 1 exit /b 1
+          cmake --build build-release -j
+          if errorlevel 1 exit /b 1
+
+      - name: Verify embedded architectures and standalone DLL dependencies
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VSINSTALL=%%i"
+          call "%VSINSTALL%\VC\Auxiliary\Build\vcvars64.bat"
+          dumpbin /dependents build-release\gpu-sm-storm.exe > deps.txt
+          type deps.txt
+          findstr /i "cudart64" deps.txt && (echo ERROR: cudart64 dynamically linked! && exit /b 1)
+          findstr /i "VCRUNTIME140 MSVCP140" deps.txt && (echo ERROR: MSVC runtime dynamically linked! && exit /b 1)
+          cuobjdump --list-elf build-release\gpu-sm-storm.exe > elfs.txt
+          type elfs.txt
+          for %%a in (sm_75 sm_80 sm_86 sm_89 sm_90 sm_120) do (
+            findstr /i "%%a" elfs.txt >nul || (echo Missing %%a && exit /b 1)
+          )
+
+      - name: Package Windows ZIP archive
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch") { "${{ github.event.inputs.tag }}" } else { $env:GITHUB_REF_NAME }
+          $stage = "gpu-sm-storm-$tag-windows-x86_64-cuda12.8"
+          $dir = "dist\$stage"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item build-release\gpu-sm-storm.exe "$dir\gpu-sm-storm.exe"
+          Copy-Item tools\gpu_sm_storm_report.py "$dir\gpu_sm_storm_report.py"
+          Copy-Item LICENSE, README.md, README.zh-CN.md "$dir\"
+          Compress-Archive -Path $dir -DestinationPath "dist\$stage.zip" -Force
+          Get-Item "dist\$stage.zip" | Select-Object Name, Length
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-x86_64
+          path: dist/*.zip
+
+  publish-release:
+    needs: [build-linux-x86_64, build-windows-x86_64]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download Linux and Windows release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-all
+          merge-multiple: true
+
+      - name: Generate unified SHA256SUMS.txt
+        run: |
+          cd dist-all
+          sha256sum gpu-sm-storm-* > SHA256SUMS.txt
+          ls -lh
+          cat SHA256SUMS.txt
+
+      - name: Upload combined bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-sm-storm-release-bundle
+          path: dist-all/*
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ steps.pkg.outputs.tag }}" \
-            "${{ steps.pkg.outputs.archive }}" \
-            dist/SHA256SUMS.txt \
-            --title "gpu-sm-storm ${{ steps.pkg.outputs.tag }}" \
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "${TAG}" \
+            dist-all/gpu-sm-storm-* \
+            dist-all/SHA256SUMS.txt \
+            --title "gpu-sm-storm ${TAG}" \
             --generate-notes

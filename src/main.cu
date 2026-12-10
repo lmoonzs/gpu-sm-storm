@@ -11,7 +11,7 @@ namespace {
 
 void print_usage(const char* prog) {
     std::printf(
-        "gpu-sm-storm v0.1.0 - Per-SM Co-Residency, 100KB SMEM, SDC & VRAM Hardware Diagnostics\n"
+        "gpu-sm-storm v0.1.1 - Per-SM Co-Residency, 100KB SMEM, SDC & VRAM Hardware Diagnostics\n"
         "\n"
         "Usage: %s [options]\n"
         "\n"
@@ -184,7 +184,7 @@ int main(int argc, char** argv) {
                     static_cast<unsigned long long>(prop.totalGlobalMem),
                     prop.sharedMemPerMultiprocessor);
     } else {
-        std::printf("gpu-sm-storm v0.1.0 | GPU %d: %s (SM %d.%d, %d SMs, %.1f GiB VRAM, %zu KiB SMEM/SM)\n",
+        std::printf("gpu-sm-storm v0.1.1 | GPU %d: %s (SM %d.%d, %d SMs, %.1f GiB VRAM, %zu KiB SMEM/SM)\n",
                     device_id, prop.name, prop.major, prop.minor, prop.multiProcessorCount,
                     static_cast<double>(prop.totalGlobalMem) / (1024.0 * 1024.0 * 1024.0),
                     prop.sharedMemPerMultiprocessor / 1024u);

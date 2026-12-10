@@ -23,8 +23,35 @@ MMU_CLIENT_RE = re.compile(
 )
 
 
+WIN_EVENT_RE = re.compile(r"^WIN_EVENT\s+\|\s*(\S+)\s+\|\s*(\d+)\s+\|\s*(.*)$")
+
+
+def parse_windows_gpu_events(raw_text: str) -> List[Dict[str, Any]]:
+    """Parse nvlddmkm / Display TDR events captured from Windows System Event Log."""
+    events: List[Dict[str, Any]] = []
+    for line in raw_text.splitlines():
+        match = WIN_EVENT_RE.match(line.strip())
+        if not match:
+            continue
+        provider = match.group(1).strip()
+        event_id = int(match.group(2))
+        message = match.group(3).strip()
+        events.append(
+            {
+                "provider": provider,
+                "event_id": event_id,
+                "xid": event_id if provider.lower() == "nvlddmkm" and event_id in (13, 14, 31, 43, 153) else None,
+                "detail": message,
+                "raw": f"{provider} EventID={event_id}: {message}",
+            }
+        )
+    return events
+
+
 def parse_xid_lines(raw_text: str) -> List[Dict[str, Any]]:
-    """Extract structured NVRM Xid records from journalctl/dmesg text."""
+    """Extract structured NVRM Xid or Windows nvlddmkm records from kernel/event logs."""
+    if "WIN_EVENT |" in raw_text:
+        return parse_windows_gpu_events(raw_text)
     events: List[Dict[str, Any]] = []
     for line in raw_text.splitlines():
         if "NVRM: Xid" not in line:
@@ -181,8 +208,30 @@ def query_gpu_identity(device: int) -> Dict[str, str]:
 
 
 def read_kernel_xids_since(since_epoch: float) -> str:
-    """Read kernel NVRM Xid messages since start timestamp (Linux only)."""
-    if platform.system() != "Linux":
+    """Read Linux NVRM Xid logs or Windows nvlddmkm/Display System Event Log entries."""
+    system = platform.system()
+    if system == "Windows":
+        ps = shutil.which("pwsh") or shutil.which("powershell")
+        if not ps:
+            return ""
+        since_iso = datetime.datetime.fromtimestamp(since_epoch).strftime("%Y-%m-%dT%H:%M:%S")
+        script = (
+            f"$t = [datetime]::Parse('{since_iso}'); "
+            "try { Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName=@('nvlddmkm','Display'); StartTime=$t} "
+            "-ErrorAction Stop | ForEach-Object { "
+            "$msg = ($_.Message -replace '\\r?\\n',' ').Trim(); "
+            "Write-Output ('WIN_EVENT | ' + $_.ProviderName + ' | ' + $_.Id + ' | ' + $msg) } } catch { }"
+        )
+        try:
+            return subprocess.check_output(
+                [ps, "-NoProfile", "-Command", script],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+            )
+        except (subprocess.SubprocessError, OSError):
+            return ""
+    if system != "Linux":
         return ""
     if shutil.which("journalctl"):
         try:
@@ -274,7 +323,8 @@ def format_text_report(report: Dict[str, Any]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", default="./build/gpu-sm-storm", help="Path to gpu-sm-storm binary")
+    default_bin = ".\\gpu-sm-storm.exe" if platform.system() == "Windows" else "./build/gpu-sm-storm"
+    parser.add_argument("--binary", default=default_bin, help="Path to gpu-sm-storm binary")
     parser.add_argument("--device", type=int, default=0, help="CUDA device index")
     parser.add_argument("--mode", default="all", help="gpu-sm-storm test mode (default: all)")
     parser.add_argument("--streams", type=int, default=8, help="Concurrent streams")
@@ -358,7 +408,7 @@ def main() -> int:
 
     report: Dict[str, Any] = {
         "tool": "gpu-sm-storm",
-        "version": "0.1.0",
+        "version": "0.1.1",
         "started_at": started_iso,
         "finished_at": finished_iso,
         "command": cmd,
