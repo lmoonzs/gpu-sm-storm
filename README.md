@@ -53,16 +53,31 @@ Even underclocked by `-705 MHz` (`2400 MHz` cap, `450 W` power limit, `43 °C`, 
 
 ## Quick Start
 
-### Prerequisites
+### Option A: Prebuilt Linux Binary (No CUDA Toolkit Required)
+
+Download the latest `linux-x86_64` 6-architecture fatbin (`sm_75` through `sm_120`, statically linked against CUDA 12.8 Runtime) from [GitHub Releases](../../releases):
+
+```bash
+sha256sum -c SHA256SUMS.txt
+tar -xzf gpu-sm-storm-v*-linux-x86_64-cuda12.8.tar.gz
+cd gpu-sm-storm-v*-linux-x86_64-cuda12.8
+./gpu-sm-storm --device 0 --mode all
+```
+
+> Requirements for prebuilt binaries: Linux x86_64 (glibc >= 2.35, e.g., Ubuntu 22.04/24.04, Debian 12+, Rocky 9+) and an NVIDIA driver supporting CUDA 12.8+ (R570+). No CUDA Toolkit installation is needed.
+
+### Option B: Build from Source
+
+#### Prerequisites
 
 - Linux (recommended for automatic `journalctl -k` / `dmesg` Xid correlation) or Windows
 - CUDA Toolkit (11.8+ / 12.x / 13.x; CUDA 12.8+ for Blackwell `sm_120`)
 - CMake >= 3.20 and a C++17 compiler
 
-### Build
+#### Build
 
 ```bash
-# Fast build targeting the local GPU architecture
+# Fast build targeting the local GPU architecture (statically links cudart by default)
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 

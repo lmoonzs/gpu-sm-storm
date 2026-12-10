@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 option(GPU_SM_STORM_FATBIN "Build fatbin targeting multiple CUDA architectures" OFF)
+option(GPU_SM_STORM_STATIC_CUDART "Link CUDA Runtime statically so hosts only need the NVIDIA driver" ON)
 option(GPU_SM_STORM_PTXAS_VERBOSE "Print ptxas register, SMEM, and spill diagnostics" OFF)
 
 # Capture whether the user explicitly provided CMAKE_CUDA_ARCHITECTURES before project() initializes it.
@@ -41,8 +42,15 @@ target_compile_options(gpu-sm-storm PRIVATE
     $<$<AND:$<COMPILE_LANGUAGE:CUDA>,$<BOOL:${GPU_SM_STORM_PTXAS_VERBOSE}>>:-Xptxas=-v>
 )
 
+if(GPU_SM_STORM_STATIC_CUDART)
+    set(_cuda_rt Static)
+else()
+    set(_cuda_rt Shared)
+endif()
+
 set_target_properties(gpu-sm-storm PROPERTIES
     CUDA_ARCHITECTURES "${_target_cuda_archs}"
+    CUDA_RUNTIME_LIBRARY "${_cuda_rt}"
     CUDA_SEPARABLE_COMPILATION OFF
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
 )

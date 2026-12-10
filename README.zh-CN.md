@@ -53,16 +53,31 @@
 
 ## 快速开始
 
-### 环境要求
+### 方式一：直接下载预编译 Linux 二进制（免装 CUDA Toolkit）
+
+从 [GitHub Releases](../../releases) 下载最新的 `linux-x86_64` 6 架构 Fatbin（内置 `sm_75..sm_120`，已静态链接 CUDA 12.8 Runtime，只需显卡驱动即可运行）：
+
+```bash
+sha256sum -c SHA256SUMS.txt
+tar -xzf gpu-sm-storm-v*-linux-x86_64-cuda12.8.tar.gz
+cd gpu-sm-storm-v*-linux-x86_64-cuda12.8
+./gpu-sm-storm --device 0 --mode all
+```
+
+> 预编译包运行要求：Linux x86_64（glibc >= 2.35，如 Ubuntu 22.04/24.04、Debian 12+、Rocky 9+）及支持 CUDA 12.8+ 的 NVIDIA 驱动（R570+），无需安装 CUDA Toolkit。
+
+### 方式二：从源码编译
+
+#### 环境要求
 
 - Linux（推荐，支持自动关联 `journalctl -k` / `dmesg` Xid 日志）或 Windows
 - CUDA Toolkit（11.8+ / 12.x / 13.x；Blackwell `sm_120` 需 CUDA 12.8+）
 - CMake >= 3.20 与 C++17 编译器
 
-### 编译
+#### 编译
 
 ```bash
-# 针对本机显卡架构快速编译
+# 针对本机显卡架构快速编译（默认静态链接 cudart）
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 
